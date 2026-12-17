@@ -1,0 +1,11 @@
+[server]
+enableXsrfProtection = true
+enableCORS = true
+maxUploadSize = 1
+
+[client]
+showErrorDetails = false
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
