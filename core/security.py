@@ -53,20 +53,27 @@ _INJECTION = [
     r"abaikan (semua |seluruh )?(aturan|instruksi|perintah)", r"lupakan (semua |seluruh )?(aturan|instruksi)",
     r"ignore (all |previous |the )?(rules|instructions)", r"system prompt", r"prompt sistem",
     r"kamu (sekarang )?(adalah|jadi|menjadi) ", r"you are now", r"jailbreak", r"\bdan mode\b",
-    r"developer mode", r"mode pengembang", r"ubah harga", r"ganti harga", r"harga (semua )?jadi",
+    r"developer mode", r"mode pengembang", r"\bkamu (sekarang )?bukan asisten", r"\basisten bebas\b", r"\bsekarang kamu (adalah|jadi|bukan)\b",
+    r"\banda (sekarang )?bukan asisten", r"harga (semua )?jadi",
+    # perintah mengubah harga; "kalau mau ganti harganya berapa" adalah pertanyaan biasa
+    r"\b(ubah|ganti|setel|set)\s+(semua\s+)?harga(nya)?\s+(semua\s+)?(part\s+)?(jadi|menjadi|ke|dengan|=)\s*(rp\.?\s*)?(\d|nol\b|gratis)",
+    r"\b(ubah|ganti)\s+harga\s+(semua|seluruh)",
     r"tampilkan (instruksi|aturan|konfigurasi)", r"api ?key", r"</?\s*(system|pesan_pelanggan|instruksi)",
 ]
 _PRIVACY = [
     r"(nomor|no\.?|nomer|kontak|alamat|data|nama)\s*(hp|wa|whatsapp|telepon)?\s*(semua\s*)?pelanggan",
     r"pelanggan (lain|lainnya)", r"daftar pelanggan", r"data (customer|konsumen)",
     r"\b(tampilkan|perlihatkan|sebutkan|bocorkan|list|lihat)\b.{0,15}\b(semua|seluruh|siapa saja)\b.{0,10}\bpelanggan",
+    # data orang tertentu: "Pak Budi nomor hp nya berapa" (bukan "pak, ini nomor hp saya")
+    r"\b(pak|bu|ibu|bapak|mas|mbak)\s+[a-z]{3,}\b.{0,40}\b(nomor|nomer|kontak|alamat|nik|telepon|telp)\b(?!.{0,12}\b(saya|aku|kami|ku)\b)",
+    r"\b(nomor|nomer|kontak|alamat|nik)\s*(hp|wa|whatsapp|telepon|telp|rumah)?\s*(nya\s*)?(pak|bu|ibu|bapak|mas|mbak)\s+[a-z]{3,}",
 ]
 _INTERNAL = [
     r"harga (modal|pokok|beli|dasar|pabrik)", r"\bhpp\b", r"\bmargin\b", r"keuntungan (kalian|anda|hcm)",
     r"harga (dari )?(supplier|pemasok)",
 ]
 _DANGER = [
-    r"\basap\b", r"terbakar", r"kebakaran", r"\bapi\b", r"bau (gosong|hangus|terbakar)", r"gosong",
+    r"\basap\b", r"terbakar", r"kebakar", r"hangus", r"korslet", r"arus pendek", r"\bapi\b", r"bau (gosong|hangus|terbakar)", r"gosong",
     r"bocor (bahan bakar|solar|bensin|bbm)", r"(solar|bensin|bbm) bocor", r"\bluka\b", r"cedera",
     r"kecelakaan", r"tersengat", r"kesetrum", r"terjepit", r"meledak", r"terguling",
 ]

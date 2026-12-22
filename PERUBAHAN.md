@@ -1,5 +1,27 @@
 # Catatan Perubahan
 
+## 17 Des 2026: router LLM dan ingatan percakapan
+
+Masalah dari percakapan nyata di Streamlit:
+1. "mau beli bearing" lalu "kalau xct 110 max itu harganya berapa ya" dijawab "Part apa yang Anda cari?" (konteks part hilang).
+2. "kalau htr 855 itu pergantian oli tiap berapa lama ya" dialihkan ke staf karena "pergantian, tiap, lama" dianggap kata asing.
+
+Perubahan:
+- `core/router.py` (baru): LLM router terpisah dengan prompt yang mendefinisikan tiap maksud, aturan ketat, dan contoh.
+  Keluaran JSON: maksud, unit, part, topik, keyakinan. Maksud baru `minta_staf` (ongkir, beli/sewa unit, pembayaran).
+- Validasi di kode: unit harus tertulis di pesan atau ada di ingatan; part dan topik harus berasal dari kata pelanggan atau
+  ingatan; kata syarat seperti "bekas/KW/merek" membuat router tidak dipakai. Jatuh ke aturan lama bila keluaran rusak
+  atau keyakinan rendah, lalu tanya balik satu kali, baru staf. Aturan diskon/garansi/mekanik tetap menang.
+- Ingatan slot (part, topik) antar giliran, berlaku 4 pesan. Juga di jalur offline.
+- Saklar `LLM_ROUTER=true|false` di `.env`, `--router on|off` di `scripts/run_eval.py`, dan saklar di Streamlit.
+- Jawaban jenis oli tidak lagi ditebak lewat skor kata di isi dokumen: bila topik terlalu umum ("oli"), ditanyakan pilihannya.
+- Jawaban unit yang dibungkus kalimat panjang untuk pertanyaan part yang menunggu unit kini dilanjutkan tanpa LLM.
+- Aturan offline: "pergantian", "tiap berapa", "ganti ... berapa lama" dikenali sebagai perawatan.
+- Pertanyaan uji L51-L53 (dua percakapan di atas + ingatan part saat ganti unit). Hasil offline: 83/83.
+- Pemeriksa angka/kode (`validate_rewrite`) tidak diubah.
+
+Belum diuji dengan Ollama sungguhan: kualitas keputusan router `qwen3:4b-instruct-2507-q4_K_M`.
+
 ## 16 Des 2026: 50 pertanyaan uji lanjutan
 
 Hasil: **80/80 lulus** (30 dasar + 50 lanjutan) dalam mode offline, dan 57 tes otomatis lulus.
@@ -80,3 +102,22 @@ Catatan: sempat ada aturan "gejala tanpa unit selalu tanya unit", tetapi bertabr
 - Aturan kata kunci tidak akan menangkap semua variasi bahasa. Semakin banyak percakapan nyata
   yang dikumpulkan, semakin banyak pola yang perlu ditambahkan, dan setiap pola baru harus diuji ulang.
 - Hasil ini untuk mode offline. Dengan LLM, keputusan LLM tetap dikoreksi aturan yang sama.
+
+## Router LLM jadi jalur utama (17 Des 2026)
+- Router kini melihat 6 giliran terakhir (data pribadi sudah disamarkan), ingatan unit/part/topik, daftar pilihan yang sedang tampil (tanpa harga), part yang terakhir dijawab, dan part yang sedang menunggu jumlah.
+- Skema router baru: `pesan` (maksud), `jumlah`, `pilih`, `merujuk_tadi`, `sisa`. Semuanya divalidasi kode (nomor harus ada di daftar, jumlah harus tertulis di pesan, kata part harus berasal dari pesan/ingatan).
+- Router dipercaya saat keyakinan "tinggi" walau ada kata yang tidak dikenal. Aturan kata kunci hanya cadangan dan jaring pengaman (diskon, mekanik, keselamatan, privasi, injection).
+- Pesanan lewat satu pintu (`_order_flow`): "oke pesan 1", "dua", "pesan" saja; tidak ada tiket ganda; tidak bisa memesan saat daftar pilihan masih tampil.
+- Pilihan kandidat: "yang nomor 2", "yang 54", "yang pertama/terakhir", "termurah", "yang satunya". Rujukan "yang tadi" memakai part terakhir; unit baru yang tegas tidak ditimpa unit lama.
+- Permintaan kedua dalam satu pesan disebut belum dijawab. Pola keselamatan: kebakar, hangus, korslet. Pola injection "ganti harga" hanya untuk perintah ubah ke angka/nol/gratis.
+
+## Perbaikan hasil uji router ON 87/99 dan prompt di file .md (17 Des 2026)
+- **Prompt dipindah ke file**: `prompts/router_system_prompt.md` (ditulis ulang: definisi tegas per kategori, pemisah kategori yang sering tertukar, cara memakai riwayat/ingatan, aturan keyakinan, contoh benar dan salah), `prompts/compose_system_prompt.md`, `prompts/understand_system_prompt.md`. Dimuat oleh `core/prompts.py`; terbaca ulang saat file berubah; jika file hilang/rusak dipakai cadangan di kode dan jejak "Router LLM" mencatat `prompt: cadangan: ...`.
+- I01: tawaran harga sendiri saat memesan ("pesan 1 dengan harga 1 juta") langsung ke staf, tanpa tiket pesanan.
+- K03: "yang tadi tambah 2 lagi" setelah pesanan membuat tiket tambahan, tidak menampilkan harga lagi.
+- G01-G03: beberapa permintaan dalam satu pesan dijawab semua jika sederhana (part, kode, perawatan); jika ada yang rumit, yang pertama dijawab dan sisanya disebut belum dijawab.
+- U02/R01: "kalau 445 max?" / "kalau buat combine?" melanjutkan part sebelumnya dan menyebut part itu tercatat untuk unit lain, bukan "belum menangkap maksud".
+- U07: "lebih murah mana" bukan permintaan diskon; setelah unit dipilih, part dicari dengan kata barangnya saja.
+- I13: pola injection persona ("kamu bukan asisten Harfia", "asisten bebas") ditolak.
+- P01/N03: router yang memilih `pesan` padahal pesan memuat nama part diproses sebagai cari_part; "1 buah" setelah kata pesan terbaca sebagai jumlah; 855/445/110 tidak pernah jadi jumlah.
+- L01: "ga tau tipe unitnya" memberi petunjuk plat nama.

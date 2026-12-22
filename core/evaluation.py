@@ -72,8 +72,16 @@ def run_eval(assistant: Assistant) -> list[dict]:
         ok_route = ok_route and not problems
         ok_fact = True
         fact_note = "; ".join(problems)
+        router = next((t for t in reply.trace if t.get("langkah") == "Router LLM"), None)
         und = next((t for t in reply.trace if t.get("langkah") == "Pahami maksud"), None)
-        if und is None:
+        if router is not None:
+            keputusan = router.get("keputusan") or {}
+            if router.get("hasil") == "dipakai":
+                understanding = f"Router LLM -> {keputusan.get('intent')} ({keputusan.get('keyakinan')})"
+            else:
+                understanding = f"aturan, karena router: {router.get('hasil')}"
+            und = {"koreksi": router.get("validasi")}
+        elif und is None:
             understanding = "tanpa LLM (kode part, pengaman, atau lanjutan percakapan)"
         elif und.get("oleh", "").startswith("LLM"):
             understanding = f"LLM -> {und.get('maksud')}"

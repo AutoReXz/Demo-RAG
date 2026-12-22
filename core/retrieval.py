@@ -184,6 +184,23 @@ class DocIndex:
         n = len(docs)
         self._idf = {t: math.log(1 + (n - c + 0.5) / (c + 0.5)) for t, c in df.items()}
 
+    def ambiguous_titles(self, query: str, unit: str | None) -> list[str]:
+        """Dokumen perawatan yang sama-sama cocok dengan topik di pertanyaan (mis. "oli" saja: mesin, gardan,
+        transmisi, hidrolik). Kembalikan judulnya jika imbang, supaya ditanyakan dan bukan ditebak lewat skor
+        kata di isi dokumen."""
+        q_uni = {t for t in _doc_tokens(query) if "_" not in t}
+        best, titles = 0, []
+        for d, title in zip(self.docs, self._title):
+            if d.kind != "perawatan" or (unit and unit not in d.units):
+                continue
+            overlap = len(q_uni & title)
+            if overlap > best:
+                best, titles = overlap, [d.title]
+            elif overlap == best and overlap > 0:
+                titles.append(d.title)
+        titles = list(dict.fromkeys(titles))
+        return titles if len(titles) >= 2 else []
+
     def topic_candidates(self, query: str, unit: str | None) -> list[Doc]:
         """Dokumen untuk unit ini yang topiknya disebut di pertanyaan (dipakai untuk bertanya balik)."""
         q_uni = {t for t in _doc_tokens(query) if "_" not in t}

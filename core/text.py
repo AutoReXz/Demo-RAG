@@ -47,6 +47,9 @@ STOPWORDS = {
     # kata pengisi bahasa Inggris yang kadang dipakai pelanggan ("how much is the hydraulic filter for ...")
     "how", "much", "for", "price", "you", "have", "what", "which", "can", "buy", "want", "need", "please",
     "does", "there", "hello", "available", "cost", "many",
+    # kata rujukan dan basa-basi ("yang tadi", "balik ke starter", "maaf mengganggu, mau tanya")
+    "tadi", "barusan", "sebelumnya", "balik", "kembali", "tersebut", "tsb", "mengganggu", "ganggu", "tanya",
+    "bertanya", "menanyakan", "kira", "kiranya", "banyak", "terima",
     # kata kondisi/keluhan: menjelaskan keadaan, bukan nama barang
     "diganti", "mengganti", "rusak", "patah", "aus", "jebol", "putus", "retak", "macet", "cara", "kondisi", "sudah", "udah",
     # singkatan chat
@@ -107,9 +110,12 @@ def fold(text: str) -> str:
 def words(text: str) -> list[str]:
     out = []
     for w in _WORD.findall(fold(text)):
-        # akhiran -nya ("gabahnya", "filternya") dilepas agar cocok dengan kata dasar
-        if len(w) > 6 and w.endswith("nya") and w.isalpha():
+        # akhiran -nya ("gabahnya", "filternya", "olinya") dilepas agar cocok dengan kata dasar
+        if len(w) > 5 and w.endswith("nya") and w.isalpha():
             w = w[:-3]
+        # pengulangan "pecah2" = "pecah"
+        elif re.fullmatch(r"[a-z]{3,}2", w):
+            w = w[:-1]
         out.append(w)
     return out
 
@@ -152,3 +158,16 @@ _BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", 
 
 def tanggal(d) -> str:
     return f"{d.day} {_BULAN[d.month - 1]} {d.year}"
+
+
+# --- angka dalam kata ("dua", "sepuluh") untuk jumlah pesanan -------------------------------------
+NUM_WORDS = {"satu": 1, "sebiji": 1, "sebuah": 1, "dua": 2, "tiga": 3, "empat": 4, "lima": 5, "enam": 6, "tujuh": 7,
+             "delapan": 8, "sembilan": 9, "sepuluh": 10, "selusin": 12}
+
+
+def numbers_in(text: str) -> set[int]:
+    """Semua angka (digit atau kata) yang tertulis di teks."""
+    t = fold(text)
+    out = {int(x) for x in re.findall(r"\b\d{1,5}\b", t)}
+    out |= {v for k, v in NUM_WORDS.items() if re.search(rf"\b{k}\b", t)}
+    return out

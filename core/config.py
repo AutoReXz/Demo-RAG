@@ -56,6 +56,7 @@ class Settings:
     kill_switch: bool
     audit_salt: str
     audit_salt_is_random: bool
+    llm_router: bool = True  # True: LLM router terpisah memilih arah pesan; False: cara lama (aturan + LLM klasifikasi)
 
     @property
     def llm_enabled(self) -> bool:
@@ -93,4 +94,5 @@ def load_settings() -> Settings:
         kill_switch=_bool("KILL_SWITCH", False),
         audit_salt=salt or secrets.token_hex(16),
         audit_salt_is_random=not salt,
+        llm_router=_bool("LLM_ROUTER", True),
     )

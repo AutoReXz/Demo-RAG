@@ -1,6 +1,7 @@
 """Demo asisten suku cadang HCM. Jalankan: streamlit run app.py"""
 from __future__ import annotations
 
+import dataclasses
 import uuid
 
 import streamlit as st
@@ -56,6 +57,11 @@ with st.sidebar:
         st.rerun()
     kill = st.toggle("Alihkan semua pesan ke staf", value=settings.kill_switch,
                      help="Tombol darurat: asisten berhenti menjawab dan semua pesan diteruskan ke staf.")
+    if assistant.llm:
+        router_on = st.toggle("Router LLM", value=settings.llm_router,
+                              help="Hidup: LLM terpisah memilih arah pesan dan mengingat part/unit/topik antar giliran. "
+                                   "Mati: cara lama (aturan kata kunci + klasifikasi LLM). Bawaan dari LLM_ROUTER di .env.")
+        assistant.s = dataclasses.replace(assistant.s, llm_router=router_on)
     if st.button("Mulai percakapan baru", width="stretch"):
         reset(ss.profile)
         st.rerun()
@@ -119,13 +125,15 @@ with tab_ticket:
 
 # --- uji otomatis ------------------------------------------------------------
 with tab_eval:
-    st.write(f"Menjalankan {len(catalog.tests)} pertanyaan dari tab Pertanyaan_Uji.")
+    st.write(f"Menjalankan {len(catalog.tests)} pertanyaan dari tab Pertanyaan_Uji dan Pertanyaan_Uji_Lanjutan.")
     use_llm = st.checkbox("Pakai LLM", value=False, disabled=not assistant.llm)
+    eval_router = st.checkbox("Pakai router LLM", value=assistant.s.llm_router, disabled=not assistant.llm,
+                              help="Hanya berlaku bersama 'Pakai LLM'. Matikan untuk membandingkan dengan cara lama.")
     if st.button("Jalankan uji"):
         import tempfile
         from pathlib import Path
         tmp = Path(tempfile.mkdtemp(prefix="eval_"))
-        runner = Assistant(settings, catalog, AuditLogger(tmp, settings.audit_salt), TicketStore(tmp), use_llm=use_llm)
+        runner = Assistant(dataclasses.replace(settings, llm_router=eval_router), catalog, AuditLogger(tmp, settings.audit_salt), TicketStore(tmp), use_llm=use_llm)
         with st.spinner("Menguji..."):
             res = run_eval(runner)
         passed = sum(r["Lulus"] for r in res)
@@ -139,7 +147,8 @@ with tab_about:
 1. Validasi input (panjang, karakter tersembunyi) dan batas laju per sesi.
 2. Data pribadi disamarkan (telepon, email, NIK, rekening) sebelum dicatat atau dikirim ke LLM.
 3. Pengaman berbasis kode, sebelum LLM: prompt injection, permintaan data pelanggan lain, kondisi berbahaya, diskon/garansi, foto.
-4. Kode part dicari langsung di katalog. Jika tidak ada kode, LLM (atau aturan offline) mengenali maksud dan unit.
+4. Kode part dicari langsung di katalog. Jika tidak ada kode, router LLM memilih arah pesan (maksud, unit, part, topik, keyakinan)
+   dengan ingatan percakapan; kode memvalidasi setiap kolomnya. Jika router gagal atau ragu: aturan kata kunci, lalu tanya balik, lalu staf.
 5. Pencarian nama part: semua kata harus cocok dan unit harus sesuai. Kata yang tidak dikenal membuat asisten berhenti menebak.
 6. Pencarian dokumen perawatan dan gangguan dengan BM25, difilter per unit.
 7. Harga, stok, dan kode diisi dari data. LLM hanya boleh merapikan kalimat; jika angka berubah atau muncul janji baru, hasil LLM dibuang.

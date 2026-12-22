@@ -114,3 +114,23 @@ def test_think_tags_removed_from_answer(server):
     c = OllamaClient(server, "qwen3:4b", 5)
     _Handler.reply = {"message": {"content": "<think>\n\n</think>\n\nOli hidrolik: ISO VG 68."}, "done_reason": "stop"}
     assert c.compose("draf") == "Oli hidrolik: ISO VG 68."
+
+
+def test_route_sends_schema_and_parses(server):
+    _Handler.reply = {"message": {"content": '{"intent": "perawatan", "unit": "HTR 855", "part": null, '
+                                              '"topik": "oli", "keyakinan": "tinggi"}'}, "done_reason": "stop"}
+    c = OllamaClient(server, "qwen3:4b-instruct-2507-q4_K_M", 5)
+    d = c.route("SISTEM", "pesan")
+    assert d.intent == "perawatan" and d.unit == "HTR 855" and d.topik == "oli" and d.keyakinan == "tinggi"
+    sent = _Handler.seen[-1]
+    assert sent["messages"][0] == {"role": "system", "content": "SISTEM"}
+    assert "keyakinan" in sent["format"]["properties"] and "minta_staf" in sent["format"]["properties"]["intent"]["enum"]
+    assert sent["options"]["temperature"] == 0 and sent["options"]["num_ctx"] >= 8192
+
+
+def test_route_rejects_bad_output(server):
+    c = OllamaClient(server, "qwen3:4b", 5)
+    _Handler.reply = {"message": {"content": '{"intent": "beli_pesawat", "keyakinan": "tinggi"}'}, "done_reason": "stop"}
+    assert c.route("s", "p") is None and "skema" in c.last_error
+    _Handler.reply = {"message": {"content": '{"intent": "cari_pa'}, "done_reason": "length"}
+    assert c.route("s", "p") is None and "terpotong" in c.last_error
